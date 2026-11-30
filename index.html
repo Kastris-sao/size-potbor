@@ -91,6 +91,7 @@ input[type=text]{font-family:var(--font-body)}
 .back:hover{color:var(--fg)}
 .global{margin-top:26px;color:var(--muted);font-size:13px;max-width:70ch}
 @media (prefers-reduced-motion:no-preference){.card{transition:border-color .12s}}
+.msgbox{background:var(--surface-2);border:1px solid var(--line)}.msgbox h3{margin:0 0 6px}.msgtext{margin:0 0 10px;font-size:15px;line-height:1.45}
 </style>
 
 <header class="top"><div class="wrap"><a class="brand" href="#"><i></i>Подбор размера</a><span class="crumb" id="crumb"></span></div></header>
@@ -156,6 +157,24 @@ function matches(it,H,W){
   return {byH:byH, byW:byW, both:both};
 }
 
+function buildMsg(it,H,W,est){
+  if(!H && !W) return '';
+  var idx = [], names = it.sizes.map(function(z){return z.s;});
+  if(it.noRange){ if(!est) return ''; idx=[names.indexOf(est.z.s)]; }
+  else {
+    var m = matches(it,H,W);
+    var list = m.both.length ? m.both : m.byH.concat(m.byW);
+    list.forEach(function(s){ var i=names.indexOf(s); if(idx.indexOf(i)<0) idx.push(i); });
+  }
+  if(!idx.length) return '';
+  idx.sort(function(x,y){return x-y;});
+  var p = names[idx[0]], nextI = idx.length>1 ? idx[idx.length-1] : idx[0]+1, alt = names[nextI];
+  var base = (H&&W ? 'По вашему росту и весу' : H ? 'По вашему росту' : 'По вашему весу');
+  var t = base+' подойдёт размер '+p+'.';
+  t += alt ? ' Если любите свободнее, можно взять '+alt+'.' : ' Если любите свободнее, напишите, подберём по замерам.';
+  return t;
+}
+
 function renderCatalog(){
   crumb.textContent = '';
   app.replaceChildren(
@@ -206,6 +225,15 @@ function renderItem(it){
     }) : []);
   }
   var tableBox = h('div'); var quick = h('div',{class:'quick'});
+  var msgText = h('div',{class:'msgtext'});
+  var msgCopy = h('button',{class:'btn',type:'button',text:'Скопировать ответ клиенту'});
+  var msgBox = h('div',{class:'panel msgbox',hidden:true}, h('h3',{text:'Ответ клиенту'}), msgText, msgCopy);
+  msgCopy.addEventListener('click',function(){
+    var t = msgText.textContent;
+    var done=function(){ msgCopy.textContent='Скопировано'; setTimeout(function(){msgCopy.textContent='Скопировать ответ клиенту';},1500); };
+    var fb=function(){ var r=document.createRange(); r.selectNodeContents(msgText); var q=getSelection(); q.removeAllRanges(); q.addRange(r); };
+    try{ navigator.clipboard.writeText(t).then(done,fb); }catch(e){ fb(); }
+  });
   var hIn = h('input',{id:'f-h',type:'number',inputmode:'numeric',min:'100',max:'230',placeholder:'178'});
   var wIn = h('input',{id:'f-w',type:'number',inputmode:'numeric',min:'30',max:'250',placeholder:'70'});
   var nIn = h('input',{id:'f-n',type:'text',placeholder:'Например: под кофту, хочет подлиннее, бёдра 105'});
@@ -233,6 +261,7 @@ function renderItem(it){
       out.push(h('div',{class:'empty',text:'Это оценка по пропорциям курток продавца, не замер. Пограничные случаи разбираем в чате.'}));
     }
     quick.replaceChildren.apply(quick,out);
+    var msg = buildMsg(it,H,W,est); msgText.textContent = msg; msgBox.hidden = !msg;
   }
   hIn.addEventListener('input',drawTable); wIn.addEventListener('input',drawTable);
   var chips = h('div',{class:'chips'}, ['Под кофту','Хочет подлиннее','Любит по фигуре','Узкая талия','Широкие плечи'].map(function(t){
@@ -258,6 +287,7 @@ function renderItem(it){
         h('div',{class:'panel'},h('h2',{text:'Подбор для клиента'}),h('div',{style:'height:12px'}),
           h('div',{class:'fields'},h('label',{for:'f-h'},'Рост, см',hIn),h('label',{for:'f-w'},'Вес, кг',wIn)),
           quick,
+          h('div',{style:'margin-top:12px'},msgBox),
           h('label',{for:'f-n',style:'margin-top:12px'},'Пожелания и мерки',nIn),chips,
           h('div',{style:'margin-top:12px;display:flex;flex-direction:column;gap:10px;align-items:flex-start'},copyBtn,hint)),
         h('div',{class:'panel'},h('h3',{text:'Размерная сетка, см'}),h('div',{style:'height:8px'}),tableBox),
